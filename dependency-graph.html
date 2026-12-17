@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Pi 源码模块依赖关系图</title>
+<style>
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; margin: 24px; color: #1f2937; }
+  h1 { font-size: 20px; font-weight: 600; }
+  p.note { font-size: 13px; color: #6b7280; }
+  .toolbar { margin: 12px 0; }
+  button { font-size: 13px; padding: 6px 14px; border: 1px solid #2563eb; background: #2563eb; color: #fff; border-radius: 6px; cursor: pointer; }
+  .graph { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; background: #fff; }
+</style>
+</head>
+<body>
+<h1>Pi 源码模块依赖关系图</h1>
+<p class="note">箭头方向：使用方 → 被依赖方。可点击按钮导出 SVG 图片，插入作业报告。图源见 dependency-graph.mmd。</p>
+<div class="toolbar">
+  <button onclick="downloadSvg()">下载 SVG 图片</button>
+</div>
+<div class="graph">
+<pre class="mermaid">
+flowchart BT
+    subgraph L4["L4 应用层"]
+        CA["coding-agent<br/>编码 Agent CLI"]
+    end
+    subgraph L3["L3 编排/运行时层"]
+        AG["agent<br/>Agent 循环与状态"]
+        DU["durable<br/>持久化运行时"]
+        EN["env<br/>远程执行环境"]
+    end
+    subgraph L2["L2 能力/通道层"]
+        CH["chord<br/>跨进程对象运行时"]
+        AI["ai<br/>统一 LLM API"]
+    end
+    subgraph L1["L1 基础支撑层（无内部依赖）"]
+        TE["telemetry<br/>遥测契约"]
+        SC["schema<br/>Schema 校验"]
+        TU["tui<br/>终端 UI"]
+        CM["codemode<br/>沙箱 JS"]
+        MC["mcp<br/>MCP 客户端"]
+    end
+
+    CA --> AG
+    CA --> AI
+    CA --> CM
+    CA --> MC
+    CA --> TU
+    AG --> AI
+    AG --> SC
+    EN --> CH
+    EN --> DU
+    DU --> CH
+    DU --> AI
+    DU --> CM
+    DU --> SC
+    DU --> TE
+    CH --> SC
+    CH --> TE
+    AI --> SC
+    AI --> TE
+
+    style TE fill:#e8f4ff,stroke:#3b82f6
+    style SC fill:#e8f4ff,stroke:#3b82f6
+    style TU fill:#e8f4ff,stroke:#3b82f6
+    style CM fill:#e8f4ff,stroke:#3b82f6
+    style MC fill:#e8f4ff,stroke:#3b82f6
+</pre>
+</div>
+
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+mermaid.initialize({ startOnLoad: true, theme: "default", flowchart: { useMaxWidth: true, curve: "basis" } });
+window.downloadSvg = function () {
+  const svg = document.querySelector(".graph svg");
+  if (!svg) { alert("图还在渲染，请稍候"); return; }
+  const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "dependency-graph.svg"; a.click();
+  URL.revokeObjectURL(url);
+};
+</script>
+</body>
+</html>

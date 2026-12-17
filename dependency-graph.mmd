@@ -1,0 +1,48 @@
+flowchart BT
+    subgraph L4["L4 应用层"]
+        CA["coding-agent<br/>编码 Agent CLI"]
+    end
+    subgraph L3["L3 编排/运行时层"]
+        AG["agent<br/>Agent 循环与状态"]
+        DU["durable<br/>持久化运行时"]
+        EN["env<br/>远程执行环境"]
+    end
+    subgraph L2["L2 能力/通道层"]
+        CH["chord<br/>跨进程对象运行时"]
+        AI["ai<br/>统一 LLM API"]
+    end
+    subgraph L1["L1 基础支撑层（无内部依赖）"]
+        TE["telemetry<br/>遥测契约"]
+        SC["schema<br/>Schema 校验"]
+        TU["tui<br/>终端 UI"]
+        CM["codemode<br/>沙箱 JS"]
+        MC["mcp<br/>MCP 客户端"]
+    end
+
+    CA --> AG
+    CA --> AI
+    CA --> CM
+    CA --> MC
+    CA --> TU
+
+    AG --> AI
+    AG --> SC
+
+    EN --> CH
+    EN --> DU
+    DU --> CH
+    DU --> AI
+    DU --> CM
+    DU --> SC
+    DU --> TE
+
+    CH --> SC
+    CH --> TE
+    AI --> SC
+    AI --> TE
+
+    style TE fill:#e8f4ff,stroke:#3b82f6
+    style SC fill:#e8f4ff,stroke:#3b82f6
+    style TU fill:#e8f4ff,stroke:#3b82f6
+    style CM fill:#e8f4ff,stroke:#3b82f6
+    style MC fill:#e8f4ff,stroke:#3b82f6
