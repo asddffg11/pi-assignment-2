@@ -1,0 +1,22 @@
+flowchart LR
+    S((A 阶段结束<br/>Pi 已读到并回答启动命令))
+
+    S -->|-c 恢复旧会话| C1[退出 Pi 后执行<br/>node ./packages/coding-agent/dist/cli.js -c]
+    C1 --> C2[args.ts 解析 --continue / -c<br/>main.ts:479-480]
+    C2 --> C3[SessionManager.continueRecent<br/>session-manager.ts:1811]
+    C3 --> C4[打开当前目录最近会话文件<br/>恢复 A 阶段历史消息]
+    C4 --> C5[用户输入“接着上次的待办，起草 README 启动说明……”]
+    C5 --> C6[请求模型：恢复的历史消息 + 本次提问]
+    C6 --> C7{回答含完整命令<br/>且没有重新读文件?}
+    C7 -->|是| C8[有证据支持使用了恢复的会话历史]
+    C7 -->|否或又读文件| C9[照实记录，证据不足或行为不符合预期]
+
+    S -->|/new 新建会话| N1[交互层 /new<br/>interactive-mode.ts:3429]
+    N1 --> N2[handleClearCommand → runtimeHost.newSession<br/>7117-7120]
+    N2 --> N3[SessionManager.create 空会话<br/>agent-session-runtime.ts:236-243]
+    N3 --> N4[聊天历史为空]
+    N4 --> N5[输入完全相同的提问]
+    N5 --> N6[请求模型：只有本次提问]
+    N6 --> N7{回答含完整命令?}
+    N7 -->|否| N8[新会话没有 A 阶段读到的启动命令]
+    N7 -->|是| N9[照实记录，可能来自其他上下文]

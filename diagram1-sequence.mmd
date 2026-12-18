@@ -1,0 +1,24 @@
+sequenceDiagram
+    autonumber
+    participant U as 用户
+    participant UI as 交互与会话层<br/>interactive-mode.ts / agent-session.ts
+    participant AG as Agent 执行层<br/>agent.ts / agent-loop.ts
+    participant AI as 模型请求层<br/>stream-fn.ts / 远端模型
+    participant RT as read 工具<br/>core/tools/read.ts
+
+    U->>UI: 输入“请用 read 工具读取 handoff.txt，原样告诉我待办和启动命令”
+    Note over UI: defaultEditor.onSubmit: interactive-mode.ts:3325<br/>pendingUserInputs.push: 3519
+    UI->>UI: getUserInput: 4430<br/>主循环 session.prompt: 1296
+    UI->>UI: AgentSession.prompt: agent-session.ts:2175<br/>agent.prompt: 1982
+    UI->>AG: Agent.prompt: agent.ts:196<br/>runAgentLoop: agent.ts:233
+    AG->>AI: [P4] Agent 即将请求模型<br/>streamFunction: agent-loop.ts:413
+    AI-->>AG: 模型响应含 read 工具调用意图
+    AG->>RT: read.execute: read.ts:245
+    Note over RT: resolveReadPathAsync / access: 267-270<br/>流式 selectLinesFromStream 或缓冲区 readFile: 300-308
+    RT-->>AG: handoff.txt 两行文本
+    AG->>AG: currentContext.messages.push(result)<br/>[P4] 工具结果已加入上下文: agent-loop.ts:285
+    AG->>AI: 再次 streamFunction<br/>上下文新增工具结果
+    AI-->>AG: 自然语言回答：待办与启动命令
+    AG-->>UI: message_end 事件
+    Note over UI: handleEvent: interactive-mode.ts:3531<br/>message_update: 3649 / message_end: 3685
+    UI-->>U: streamingComponent.updateContent + ui.requestRender<br/>3698 / 3724

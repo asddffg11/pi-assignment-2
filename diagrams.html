@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>实践课5 图1与图2</title>
+  <style>
+    body { font-family: system-ui, "Microsoft YaHei", sans-serif; margin: 32px; color: #1f2937; }
+    h1 { font-size: 24px; }
+    h2 { font-size: 18px; margin-top: 40px; }
+    .card { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin-top: 12px; background: #fff; }
+    .note { color: #6b7280; font-size: 14px; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>mermaid.initialize({ startOnLoad: true, theme: "default", securityLevel: "loose" });</script>
+</head>
+<body>
+  <h1>实践课 5：Pi Agent 工具调用与会话恢复</h1>
+  <p class="note">以下是报告中两张图的 Mermaid 可视图；可编辑图源见同目录的两个 .mmd 文件。</p>
+
+  <h2>图 1：单轮工具调用的代码级时序图</h2>
+  <div class="card">
+    <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant U as 用户
+    participant UI as 交互与会话层<br/>interactive-mode.ts / agent-session.ts
+    participant AG as Agent 执行层<br/>agent.ts / agent-loop.ts
+    participant AI as 模型请求层<br/>stream-fn.ts / 远端模型
+    participant RT as read 工具<br/>core/tools/read.ts
+
+    U->>UI: 输入“请用 read 工具读取 handoff.txt，原样告诉我待办和启动命令”
+    Note over UI: defaultEditor.onSubmit: interactive-mode.ts:3325<br/>pendingUserInputs.push: 3519
+    UI->>UI: getUserInput: 4430<br/>主循环 session.prompt: 1296
+    UI->>UI: AgentSession.prompt: agent-session.ts:2175<br/>agent.prompt: 1982
+    UI->>AG: Agent.prompt: agent.ts:196<br/>runAgentLoop: agent.ts:233
+    AG->>AI: [P4] Agent 即将请求模型<br/>streamFunction: agent-loop.ts:413
+    AI-->>AG: 模型响应含 read 工具调用意图
+    AG->>RT: read.execute: read.ts:245
+    Note over RT: resolveReadPathAsync / access: 267-270<br/>流式 selectLinesFromStream 或缓冲区 readFile: 300-308
+    RT-->>AG: handoff.txt 两行文本
+    AG->>AG: currentContext.messages.push(result)<br/>[P4] 工具结果已加入上下文: agent-loop.ts:285
+    AG->>AI: 再次 streamFunction<br/>上下文新增工具结果
+    AI-->>AG: 自然语言回答：待办与启动命令
+    AG-->>UI: message_end 事件
+    Note over UI: handleEvent: interactive-mode.ts:3531<br/>message_update: 3649 / message_end: 3685
+    UI-->>U: streamingComponent.updateContent + ui.requestRender<br/>3698 / 3724
+    </pre>
+  </div>
+
+  <h2>图 2：恢复旧会话和新建会话的对照图</h2>
+  <div class="card">
+    <pre class="mermaid">
+flowchart LR
+    S((A 阶段结束<br/>Pi 已读到并回答启动命令))
+
+    S -->|-c 恢复旧会话| C1[退出 Pi 后执行<br/>node ./packages/coding-agent/dist/cli.js -c]
+    C1 --> C2[args.ts 解析 --continue / -c<br/>main.ts:479-480]
+    C2 --> C3[SessionManager.continueRecent<br/>session-manager.ts:1811]
+    C3 --> C4[打开当前目录最近会话文件<br/>恢复 A 阶段历史消息]
+    C4 --> C5[用户输入“接着上次的待办，起草 README 启动说明……”]
+    C5 --> C6[请求模型：恢复的历史消息 + 本次提问]
+    C6 --> C7{回答含完整命令<br/>且没有重新读文件?}
+    C7 -->|是| C8[支持使用了恢复的会话历史]
+    C7 -->|否或又读文件| C9[照实记录，证据不足]
+
+    S -->|/new 新建会话| N1[交互层 /new<br/>interactive-mode.ts:3429]
+    N1 --> N2[handleClearCommand → runtimeHost.newSession<br/>7117-7120]
+    N2 --> N3[SessionManager.create 空会话<br/>agent-session-runtime.ts:236-243]
+    N3 --> N4[聊天历史为空]
+    N4 --> N5[输入完全相同的提问]
+    N5 --> N6[请求模型：只有本次提问]
+    N6 --> N7{回答含完整命令?}
+    N7 -->|否| N8[新会话没有 A 阶段读到的命令]
+    N7 -->|是| N9[照实记录，可能来自其他上下文]
+    </pre>
+  </div>
+</body>
+</html>
